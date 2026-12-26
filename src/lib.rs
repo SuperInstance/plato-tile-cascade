@@ -28,8 +28,8 @@ pub struct CascadeResult {
 
 /// Dependency cascade engine.
 pub struct TileCascade {
-    graph: HashMap<String, Vec<String>>,       // tile -> downstream dependents
-    reverse: HashMap<String, Vec<String>>,      // tile -> upstream dependencies
+    graph: HashMap<String, Vec<String>>, // tile -> downstream dependents
+    reverse: HashMap<String, Vec<String>>, // tile -> upstream dependencies
     invalidated: HashSet<String>,
     auto_invalidate: bool,
 }
@@ -46,8 +46,14 @@ impl TileCascade {
 
     /// Add a dependency edge: downstream depends on upstream.
     pub fn add_dependency(&mut self, upstream: &str, downstream: &str) {
-        self.graph.entry(upstream.to_string()).or_default().push(downstream.to_string());
-        self.reverse.entry(downstream.to_string()).or_default().push(upstream.to_string());
+        self.graph
+            .entry(upstream.to_string())
+            .or_default()
+            .push(downstream.to_string());
+        self.reverse
+            .entry(downstream.to_string())
+            .or_default()
+            .push(upstream.to_string());
     }
 
     /// Remove a dependency edge.
@@ -62,10 +68,12 @@ impl TileCascade {
 
     /// Propagate an update downstream through all dependents.
     pub fn update_tile(&mut self, tile_id: &str) -> CascadeResult {
-        let mut events = vec![CascadeEvent::Updated { tile_id: tile_id.to_string() }];
+        let mut events = vec![CascadeEvent::Updated {
+            tile_id: tile_id.to_string(),
+        }];
         let mut visited = HashSet::new();
         let mut queue = VecDeque::new();
-        
+
         if let Some(deps) = self.graph.get(tile_id) {
             for dep in deps {
                 queue.push_back((dep.clone(), 1));
@@ -74,7 +82,9 @@ impl TileCascade {
 
         let mut max_depth = 0;
         while let Some((current, depth)) = queue.pop_front() {
-            if visited.contains(&current) { continue; }
+            if visited.contains(&current) {
+                continue;
+            }
             visited.insert(current.clone());
             max_depth = max_depth.max(depth);
 
@@ -85,7 +95,9 @@ impl TileCascade {
                 });
                 self.invalidated.insert(current.clone());
             } else {
-                events.push(CascadeEvent::Updated { tile_id: current.clone() });
+                events.push(CascadeEvent::Updated {
+                    tile_id: current.clone(),
+                });
             }
 
             if let Some(deps) = self.graph.get(&current) {
@@ -97,7 +109,11 @@ impl TileCascade {
             }
         }
 
-        CascadeResult { affected_count: visited.len(), max_depth_reached: max_depth, events }
+        CascadeResult {
+            affected_count: visited.len(),
+            max_depth_reached: max_depth,
+            events,
+        }
     }
 
     /// Invalidate a tile and cascade downstream.
@@ -116,15 +132,17 @@ impl TileCascade {
         let mut visited = HashSet::new();
         let mut queue = VecDeque::new();
         let mut result = Vec::new();
-        
+
         if let Some(deps) = self.graph.get(tile_id) {
             for dep in deps {
                 queue.push_back(dep.clone());
             }
         }
-        
+
         while let Some(current) = queue.pop_front() {
-            if visited.contains(&current) { continue; }
+            if visited.contains(&current) {
+                continue;
+            }
             visited.insert(current.clone());
             result.push(current.clone());
             if let Some(deps) = self.graph.get(&current) {
@@ -145,16 +163,16 @@ impl TileCascade {
     pub fn has_cycle(&self) -> bool {
         let mut white = HashSet::new();
         let mut gray = HashSet::new();
-        
+
         for node in self.graph.keys() {
             white.insert(node.clone());
         }
-        
+
         for node in self.graph.keys() {
-            if white.contains(node) {
-                if self._dfs_cycle(node, &mut white, &mut gray, &mut HashSet::new()) {
-                    return true;
-                }
+            if white.contains(node)
+                && self._dfs_cycle(node, &mut white, &mut gray, &mut HashSet::new())
+            {
+                return true;
             }
         }
         false
@@ -164,7 +182,7 @@ impl TileCascade {
     pub fn topological_sort(&self) -> Option<Vec<String>> {
         let mut in_degree: HashMap<&str, usize> = HashMap::new();
         let mut all_nodes: HashSet<&str> = HashSet::new();
-        
+
         for (node, deps) in &self.graph {
             all_nodes.insert(node);
             for dep in deps {
@@ -173,12 +191,13 @@ impl TileCascade {
             }
             in_degree.entry(node).or_insert(0);
         }
-        
-        let mut queue: VecDeque<&str> = in_degree.iter()
+
+        let mut queue: VecDeque<&str> = in_degree
+            .iter()
             .filter(|(_, &deg)| deg == 0)
             .map(|(&n, _)| n)
             .collect();
-        
+
         let mut result = Vec::new();
         while let Some(node) = queue.pop_front() {
             result.push(node.to_string());
@@ -193,8 +212,12 @@ impl TileCascade {
                 }
             }
         }
-        
-        if result.len() == all_nodes.len() { Some(result) } else { None }
+
+        if result.len() == all_nodes.len() {
+            Some(result)
+        } else {
+            None
+        }
     }
 
     /// Get all invalidated tiles.
@@ -213,28 +236,54 @@ impl TileCascade {
     }
 
     fn _cascade_invalidation(&mut self, tile_id: &str, reason: &str) -> CascadeResult {
-        let mut events = vec![CascadeEvent::Invalidated { tile_id: tile_id.to_string(), reason: reason.to_string() }];
+        let mut events = vec![CascadeEvent::Invalidated {
+            tile_id: tile_id.to_string(),
+            reason: reason.to_string(),
+        }];
         let deps = self.downstream(tile_id);
         for dep in &deps {
             self.invalidated.insert(dep.clone());
-            events.push(CascadeEvent::Invalidated { tile_id: dep.clone(), reason: format!("cascade from {}", tile_id) });
+            events.push(CascadeEvent::Invalidated {
+                tile_id: dep.clone(),
+                reason: format!("cascade from {}", tile_id),
+            });
         }
-        CascadeResult { affected_count: deps.len() + 1, max_depth_reached: if deps.is_empty() { 0 } else { 1 }, events }
+        CascadeResult {
+            affected_count: deps.len() + 1,
+            max_depth_reached: if deps.is_empty() { 0 } else { 1 },
+            events,
+        }
     }
 
-    fn _dfs_cycle(&self, node: &str, white: &mut HashSet<String>, gray: &mut HashSet<String>, _black: &mut HashSet<String>) -> bool {
+    fn _dfs_cycle(
+        &self,
+        node: &str,
+        white: &mut HashSet<String>,
+        gray: &mut HashSet<String>,
+        _black: &mut HashSet<String>,
+    ) -> bool {
         white.remove(node);
         gray.insert(node.to_string());
-        
+
         if let Some(deps) = self.graph.get(node) {
             for dep in deps {
-                if gray.contains(dep) { return true; }
-                if white.contains(dep) && self._dfs_cycle(dep, white, gray, _black) { return true; }
+                if gray.contains(dep) {
+                    return true;
+                }
+                if white.contains(dep) && self._dfs_cycle(dep, white, gray, _black) {
+                    return true;
+                }
             }
         }
-        
+
         gray.remove(node);
         false
+    }
+}
+
+impl Default for TileCascade {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -257,7 +306,10 @@ mod tests {
         c.add_dependency("b", "c");
         let result = c.update_tile("a");
         assert_eq!(result.affected_count, 2);
-        assert!(result.events.iter().any(|e| matches!(e, CascadeEvent::Invalidated { tile_id, .. } if tile_id == "b")));
+        assert!(result
+            .events
+            .iter()
+            .any(|e| matches!(e, CascadeEvent::Invalidated { tile_id, .. } if tile_id == "b")));
     }
 
     #[test]
@@ -353,7 +405,10 @@ mod tests {
         c.add_dependency("a", "b");
         c.set_auto_invalidate(false);
         let result = c.update_tile("a");
-        assert!(!result.events.iter().any(|e| matches!(e, CascadeEvent::Invalidated { .. })));
+        assert!(!result
+            .events
+            .iter()
+            .any(|e| matches!(e, CascadeEvent::Invalidated { .. })));
     }
 
     #[test]
