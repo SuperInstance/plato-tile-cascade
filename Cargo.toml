@@ -1,6 +1,13 @@
 [package]
 name = "plato-tile-cascade"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
-description = "Dependency cascade engine — propagate tile updates downstream"
+description = "Tile dependency graph: BFS invalidation cascade, Kahn topological sort, cycle detection"
 license = "MIT"
+repository = "https://github.com/SuperInstance/plato-tile-cascade"
+documentation = "https://docs.rs/plato-tile-cascade"
+readme = "README.md"
+keywords = ["dependency-graph", "invalidation", "topological-sort", "cascade", "plato"]
+categories = ["algorithms", "data-structures"]
+
+[dependencies]
